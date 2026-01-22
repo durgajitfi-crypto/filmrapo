@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TollywoodPro - Petty Cash System</title>
+    <style>
+        :root { --primary: #1a252f; --accent: #27ae60; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; background: #f0f2f5; }
+        .no-print { padding: 20px; max-width: 1000px; margin: auto; }
+        header { background: var(--primary); color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* Dashboard & Search */
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; }
+        .search-bar { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        
+        /* Entry Form */
+        .form-box { background: white; padding: 25px; border-radius: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .full { grid-column: span 2; }
+        label { font-weight: bold; font-size: 0.9rem; color: #555; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; margin-top: 5px; }
+
+        /* Table */
+        table { width: 100%; border-collapse: collapse; background: white; margin-top: 20px; }
+        th, td { padding: 12px; border: 1px solid #eee; text-align: left; }
+        th { background: #f8f9fa; }
+
+        /* PRINT ONLY STYLES */
+        @media print {
+            .no-print { display: none !important; }
+            .print-voucher { 
+                display: block !important; 
+                border: 2px solid #333; 
+                padding: 30px; 
+                width: 90%; 
+                margin: 20px auto; 
+                color: #000;
+            }
+            .print-header { border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; text-align: center; }
+            .print-row { display: flex; justify-content: space-between; margin-bottom: 15px; border-bottom: 1px dashed #ccc; padding-bottom: 5px; }
+            .signature-section { display: flex; justify-content: space-between; margin-top: 80px; }
+            .sig-box { border-top: 1px solid #000; width: 200px; text-align: center; padding-top: 5px; font-weight: bold; }
+        }
+        .print-voucher { display: none; }
+    </style>
+</head>
+<body>
+
+<header class="no-print">
+    <div style="font-size: 1.5rem; font-weight: bold;">TOLLYWOOD PRO</div>
+    <select id="userRole" onchange="toggleUI()" style="width: auto; margin:0;">
+        <option value="cashier">Role: Cashier</option>
+        <option value="producer">Role: Line Producer</option>
+    </select>
+</header>
+
+<div class="no-print">
+    <div class="controls">
+        <input type="text" id="searchInput" class="search-bar" placeholder="Search by Voucher No, Name or Dept..." onkeyup="filterVouchers()">
+    </div>
+
+    <div id="entrySection">
+        <div class="form-box">
+            <h2 class="full" style="margin:0; color:var(--primary);">Create Voucher #<span id="vNum">1001</span></h2>
+            <div>
+                <label>Paid To</label>
+                <input type="text" id="paidTo" placeholder="Receiver Name">
+            </div>
+            <div>
+                <label>Department</label>
+                <select id="dept">
+                    <option>Production</option><option>Art</option><option>Direction</option><option>Light</option><option>Spot</option>
+                </select>
+            </div>
+            <div class="full">
+                <label>Description</label>
+                <textarea id="desc" rows="2" placeholder="Purpose of payment..."></textarea>
+            </div>
+            <div>
+                <label>Amount (₹)</label>
+                <input type="number" id="amt" oninput="convertToWords(this.value)">
+            </div>
+            <div>
+                <label>Payment Mode</label>
+                <select id="mode">
+                    <option>Cash</option><option>UPI (GPay/PhonePe)</option><option>Bank Transfer</option>
+                </select>
+            </div>
+            <div class="full">
+                <label>Amount in Words</label>
+                <input type="text" id="words" readonly style="background:#f9f9f9;">
+            </div>
+            <button class="full" style="background:var(--accent); color:white; padding:15px; border:none; border-radius:5px; font-size:1rem; cursor:pointer;" onclick="saveVoucher()">Submit for Approval</button>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Voucher #</th>
+                <th>Paid To</th>
+                <th>Dept</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="mainTable"></tbody>
+    </table>
+</div>
+
+<div id="printContainer" class="print-voucher">
+    <div class="print-header">
+        <h1 style="margin:0;">PETTY CASH VOUCHER</h1>
+        <small>Film Production Department</small>
+    </div>
+    
+    <div class="print-row">
+        <span><strong>Voucher No:</strong> <span id="prnNo"></span></span>
+        <span><strong>Date:</strong> <span id="prnDate"></span></span>
+    </div>
+    <div class="print-row"><span><strong>Paid To:</strong> <span id="prnTo"></span></span></div>
+    <div class="print-row"><span><strong>Department:</strong> <span id="prnDept"></span></span></div>
+    <div class="print-row"><span><strong>Purpose:</strong> <span id="prnDesc"></span></span></div>
+    <div class="print-row"><span><strong>Amount:</strong> ₹<span id="prnAmt"></span></span></div>
+    <div class="print-row"><span><strong>In Words:</strong> <span id="prnWords"></span></span></div>
+    <div class="print-row"><span><strong>Mode of Payment:</strong> <span id="prnMode"></span></span></div>
+
+    <div class="signature-section">
+        <div class="sig-box">Receiver's Signature</div>
+        <div class="sig-box">Cashier</div>
+        <div class="sig-box">Line Producer</div>
+    </div>
+</div>
+
+<script>
+    let vId = 1001;
+    let data = [];
+
+    // --- NEW: INDIAN CURRENCY CONVERTER ---
+    function numberToIndianWords(num) {
+        if (num == 0) return 'Zero Rupees Only';
+        const single = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        const double = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+        function format(n, suffix) {
+            if (n == 0) return '';
+            let str = n > 19 ? (double[Math.floor(n / 10)] + ' ' + single[n % 10]) : single[n];
+            return str + ' ' + suffix + ' ';
+        }
+
+        let res = '';
+        res += format(Math.floor(num / 10000000), 'Crore');
+        res += format(Math.floor((num / 100000) % 100), 'Lakh');
+        res += format(Math.floor((num / 1000) % 100), 'Thousand');
+        res += format(Math.floor((num / 100) % 10), 'Hundred');
+
+        let lastTwo = num % 100;
+        if (num > 100 && lastTwo > 0) res += 'and ';
+        res += lastTwo > 19 ? (double[Math.floor(lastTwo / 10)] + ' ' + single[lastTwo % 10]) : single[lastTwo];
+
+        return res.trim() + ' Rupees Only';
+    }
+
+    function convertToWords(num) {
+        if (num && !isNaN(num)) {
+            document.getElementById('words').value = numberToIndianWords(parseInt(num));
+        } else {
+            document.getElementById('words').value = "";
+        }
+    }
+    // ---------------------------------------
+
+    function saveVoucher() {
+        if(!document.getElementById('amt').value || !document.getElementById('paidTo').value) {
+            alert("Please enter Name and Amount");
+            return;
+        }
+        const entry = {
+            no: vId++,
+            to: document.getElementById('paidTo').value,
+            dept: document.getElementById('dept').value,
+            desc: document.getElementById('desc').value,
+            amt: document.getElementById('amt').value,
+            words: document.getElementById('words').value,
+            mode: document.getElementById('mode').value,
+            status: 'Pending',
+            date: new Date().toLocaleDateString()
+        };
+        data.push(entry);
+        document.getElementById('vNum').innerText = vId;
+        render();
+        // Clear Form
+        document.getElementById('paidTo').value = '';
+        document.getElementById('desc').value = '';
+        document.getElementById('amt').value = '';
+        document.getElementById('words').value = '';
+    }
+
+    function render(list = data) {
+        const role = document.getElementById('userRole').value;
+        const html = list.map(v => `
+            <tr>
+                <td>${v.no}</td>
+                <td>${v.to}</td>
+                <td>${v.dept}</td>
+                <td>₹${v.amt}</td>
+                <td style="color:${v.status=='Approved'?'green':'orange'}">${v.status}</td>
+                <td>
+                    ${role === 'producer' && v.status === 'Pending' ? 
+                    `<button onclick="approvePrint(${v.no})">Approve & Print</button>` : 
+                    (v.status === 'Approved' ? `<button onclick="printOnly(${v.no})">Reprint</button>` : 'Waiting')}
+                </td>
+            </tr>
+        `).join('');
+        document.getElementById('mainTable').innerHTML = html;
+    }
+
+    function approvePrint(no) {
+        const item = data.find(x => x.no === no);
+        item.status = 'Approved';
+        printAction(item);
+    }
+
+    function printOnly(no) {
+        const item = data.find(x => x.no === no);
+        printAction(item);
+    }
+
+    function printAction(item) {
+        document.getElementById('prnNo').innerText = item.no;
+        document.getElementById('prnDate').innerText = item.date;
+        document.getElementById('prnTo').innerText = item.to;
+        document.getElementById('prnDept').innerText = item.dept;
+        document.getElementById('prnDesc').innerText = item.desc;
+        document.getElementById('prnAmt').innerText = item.amt;
+        document.getElementById('prnWords').innerText = item.words;
+        document.getElementById('prnMode').innerText = item.mode;
+        render();
+        window.print();
+    }
+
+    function filterVouchers() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = data.filter(v => 
+            v.to.toLowerCase().includes(query) || 
+            v.no.toString().includes(query) || 
+            v.dept.toLowerCase().includes(query)
+        );
+        render(filtered);
+    }
+
+    function toggleUI() {
+        const role = document.getElementById('userRole').value;
+        document.getElementById('entrySection').style.display = (role === 'cashier') ? 'block' : 'none';
+        render();
+    }
+</script>
+
+</body>
+</html>
